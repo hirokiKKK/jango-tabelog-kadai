@@ -1,0 +1,338 @@
+{% extends "base.html" %}
+
+{% block title %}NAGOYAMESHI{% endblock %}
+
+{% load humanize %} 
+{% block content %}
+
+{% with current_q=request.GET.q|default_if_none:'' current_cat=request.GET.category|default_if_none:'' current_sort=request.GET.sort|default_if_none:'' current_min_budget=request.GET.min_budget|default_if_none:'' current_max_budget=request.GET.max_budget|default_if_none:'' %}
+
+<div class="top-container">
+    
+    <!-- 検索フォーム (店舗名 + 予算範囲) -->
+    <form method="get" action="{% url 'top' %}" class="search-form">
+        <div class="main-search-group">
+            <!-- 店舗名検索 -->
+            <input type="text" name="q" placeholder="店舗名で検索"
+                   value="{{ current_q }}" class="search-input">
+        </div>
+        
+        <!-- 予算検索 -->
+        <div class="budget-search-group">
+            <!-- 予算下限 -->
+            <input type="number" name="min_budget" id="min_budget" placeholder="予算下限"
+                   value="{{ current_min_budget }}" min="0" class="search-input budget-input-wide">
+            <span class="budget-separator">〜</span>
+            <!-- 予算上限 -->
+            <input type="number" name="max_budget" id="max_budget" placeholder="予算上限"
+                   value="{{ current_max_budget }}" min="0" class="search-input budget-input-wide">
+        </div>
+        
+        <button type="submit" class="search-btn">検索</button>
+
+        {% comment %} 検索時に他のパラメータを保持するための隠しフィールド {% endcomment %}
+        {% if current_cat %}<input type="hidden" name="category" value="{{ current_cat }}">{% endif %}
+        {% if current_sort %}<input type="hidden" name="sort" value="{{ current_sort }}">{% endif %}
+    </form>
+    
+    <div class="category-tabs">
+      {% comment %} 予算パラメータを各リンクに追加 {% endcomment %}
+      <a href="{% url 'top' %}?q={{ current_q }}&sort={{ current_sort }}&min_budget={{ current_min_budget }}&max_budget={{ current_max_budget }}" 
+         class="category-tab {% if not current_cat %}active{% endif %}">
+         すべて
+      </a>
+      {% for cat in categories %}
+        <a href="{% url 'top' %}?q={{ current_q }}&category={{ cat.id }}&sort={{ current_sort }}&min_budget={{ current_min_budget }}&max_budget={{ current_max_budget }}"
+           class="category-tab {% if current_cat == cat.id|stringformat:'s' %}active{% endif %}">
+           {{ cat.name }}
+        </a>
+      {% endfor %}
+    </div>
+
+    <div class="sort-options">
+      <span class="sort-label">並び替え: </span>
+      
+      {% comment %} 予算パラメータを各リンクに追加 {% endcomment %}
+      <a href="{% url 'top' %}?q={{ current_q }}&category={{ current_cat }}&sort=budget_asc&min_budget={{ current_min_budget }}&max_budget={{ current_max_budget }}" 
+         class="sort-tab {% if current_sort == 'budget_asc' %}active{% endif %}">
+         予算が安い順
+      </a>
+
+      {% comment %} 予算パラメータを各リンクに追加 {% endcomment %}
+      <a href="{% url 'top' %}?q={{ current_q }}&category={{ current_cat }}&sort=budget_desc&min_budget={{ current_min_budget }}&max_budget={{ current_max_budget }}" 
+         class="sort-tab {% if current_sort == 'budget_desc' %}active{% endif %}">
+         予算が高い順
+      </a>
+      
+      <a href="{% url 'top' %}?q={{ current_q }}&category={{ current_cat }}&sort=rating_desc&min_budget={{ current_min_budget }}&max_budget={{ current_max_budget }}" 
+         class="sort-tab {% if current_sort == 'rating_desc' %}active{% endif %}">
+         評価が高い順
+      </a>
+      
+      {% comment %} 並び替えを解除するボタン (ソートが適用されている場合のみ表示) {% endcomment %}
+      {% if current_sort %}
+      <a href="{% url 'top' %}?q={{ current_q }}&category={{ current_cat }}&min_budget={{ current_min_budget }}&max_budget={{ current_max_budget }}" 
+         class="sort-tab">
+         デフォルトに戻す
+      </a>
+      {% endif %}
+    </div>
+
+    <div class="restaurant-list-container">
+    {% for Restaurant in object_list %}
+        <a href="{% url 'restaurant_detail' Restaurant.pk %}" class="restaurant-card-link">
+            <div class="restaurant-card">
+                <img src="{{ Restaurant.image.url }}" alt="{{ Restaurant.name }}" class="card-img">
+                <div class="card-content">
+                    <h2 class="card-name">{{ Restaurant.name }}</h2>
+                    
+                    <p class="card-category">
+                        {% for cat in Restaurant.category_id.all %}
+                        {{ cat.name }}{% if not forloop.last %}, {% endif %}
+                        {% endfor %}
+                    </p>
+                    
+                    <p class="card-budget">予算：{{ Restaurant.budget|intcomma }}円</p>
+                    
+                    {% if Restaurant.average_rating > 0 %}
+                        <p class="card-budget">
+                            平均評価：★{{ Restaurant.average_rating|floatformat:1 }}
+                        </p>
+                    {% else %}
+                        <p class="card-budget">
+                            レビューなし
+                        </p>
+                    {% endif %}
+
+                    <p class="card-budget favorite-count-display">
+                        お気に入り登録者数：{{ Restaurant.favorite_count|intcomma }}人
+                    </p>
+                    
+                </div>
+            </div>
+        </a>
+    {% empty %}
+        <p class="no-restaurants">該当する店舗はありません</p>
+    {% endfor %}
+    </div>
+</div>
+
+{% endwith %}
+
+<!-- CSS -->
+<style>
+/* トップページ全体のコンテナ */
+.top-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    text-align: center; 
+    padding: 20px;
+}
+
+/* 店舗名検索と予算検索に共通スタイル */
+.search-input {
+    padding: 10px 15px;
+    border: 1px solid #ccc;
+    border-radius: 8px; 
+    font-size: 1rem;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* 店舗名検索 */
+.search-form {
+    display: flex;
+    flex-wrap: wrap; 
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 25px;
+    gap: 10px; 
+}
+
+.main-search-group {
+    flex-grow: 1;
+    min-width: 200px; 
+    max-width: 300px;
+}
+
+/* 予算検索 */
+.budget-search-group {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 0;
+    font-size: 1rem;
+    max-width: 300px; 
+}
+
+.budget-input-wide {
+    width: 120px;
+}
+
+.budget-separator {
+    color: #555;
+    white-space: nowrap;
+}
+
+/* 検索ボタン */
+.search-btn {
+    background: #5a7efc; 
+    color: #fff;
+    font-weight: bold;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+    white-space: nowrap; 
+}
+
+.search-btn:hover {
+    background: #2f59d5;
+}
+
+/* カテゴリタブ */
+.category-tabs {
+    margin-bottom: 25px;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.category-tab {
+    text-decoration: none;
+    padding: 8px 15px;
+    border-radius: 20px;
+    background-color: #f0f0f0;
+    color: #333;
+    font-weight: 500;
+    transition: all 0.3s;
+}
+
+.category-tab:hover {
+    background-color: #e0e0e0;
+}
+
+.category-tab.active {
+    background: linear-gradient(135deg, #ff7b00, #ff9a3d);
+    color: #fff;
+    font-weight: bold;
+    box-shadow: 0 2px 5px rgba(255, 123, 0, 0.4);
+}
+
+/* 並び替えオプション */
+.sort-options {
+    margin-bottom: 25px;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    font-size: 0.9rem;
+    padding: 10px 0;
+}
+
+.sort-label {
+    font-weight: bold;
+    color: #555;
+    padding-right: 5px;
+}
+
+.sort-tab {
+    text-decoration: none;
+    padding: 8px 15px;
+    border-radius: 20px;
+    background-color: #f0f0f0;
+    color: #333;
+    font-weight: 500;
+    transition: all 0.3s;
+}
+
+.sort-tab:hover {
+    background-color: #e0e0e0;
+}
+
+.sort-tab.active {
+    background: linear-gradient(135deg, #5a7efc, #2f59d5);
+    color: #fff;
+    font-weight: bold;
+    box-shadow: 0 2px 5px rgba(90, 126, 252, 0.4);
+}
+
+/* 店舗一覧 */
+.restaurant-list-container {
+    display: inline-grid; 
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); 
+    gap: 25px;
+    padding: 10px 0;
+    text-align: left;
+    margin: 0 auto; 
+    max-width: 1200px; 
+}
+
+/* 各店舗の表示 */
+.restaurant-card {
+    background: #fff;
+    border-radius: 12px;
+    overflow: hidden; 
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    transition: transform 0.3s, box-shadow 0.3s;
+    height: 100%; 
+}
+
+.restaurant-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+}
+
+.card-img {
+    width: 100%;
+    height: 200px; 
+    object-fit: cover; 
+    display: block;
+}
+
+.card-content {
+    padding: 15px;
+}
+
+.card-name {
+    font-size: 1.4rem;
+    margin-top: 0;
+    margin-bottom: 8px;
+    color: #333;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.card-category {
+    font-size: 0.9rem;
+    color: #ff7b00; 
+    margin-bottom: 5px;
+}
+
+.card-budget {
+    font-size: 0.9rem;
+    color: #666;
+    margin-top: 3px;
+    margin-bottom: 3px;
+}
+
+.no-restaurants {
+    grid-column: 1 / -1; 
+    text-align: center;
+    color: #777;
+    padding: 50px;
+}
+
+/* 各店舗へのリンク */
+.restaurant-card-link {
+    text-decoration: none;
+    color: inherit;
+    display: block;
+}
+</style>
+
+{% endblock %}

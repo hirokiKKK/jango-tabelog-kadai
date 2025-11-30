@@ -1,0 +1,224 @@
+{% extends 'base.html' %}
+{% block title %}NAGOYAMESHI - 会員情報編集{% endblock %}
+{% block content %}
+
+<div class="register-container">
+    <h1>会員情報編集</h1>
+    <div class="registration-card">
+        
+        {% if form.non_field_errors %}
+        <div class="errorlist all-errors"> <ul>
+                {% for error in form.non_field_errors %}
+                    <li>{{ error }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+        
+        <form method="post" id="profile-edit-form" novalidate> {% csrf_token %}
+            
+            {% for field in form %}
+            <div class="form-group {% if field.errors %}error{% endif %}">
+                {{ field.label_tag }}
+                
+                {{ field }}
+
+                {% for error in field.errors %}
+                <div class="errorlist">{{ error }}</div>
+                {% endfor %}
+            </div>
+            {% endfor %}
+            
+            <button type="submit" class="register-btn">保存</button>
+        </form>
+
+        <hr class="separator">
+        
+        <div class="edit-links">
+            <p><a href="{% url 'password_change' %}">パスワードを変更する</a></p>
+        </div>
+
+    </div>
+</div>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+<style>
+/* 既存の新規登録画面のCSSを全てここに貼り付けます */
+body {
+    overflow-y: scroll; 
+}
+
+.register-container {
+    max-width: 700px;
+    margin: 0 auto;
+    text-align: center;
+    padding: 20px 0;
+}
+
+.register-container h1 {
+    margin-bottom: 1.5em;
+    font-size: 2.5em;
+    color: #333;
+}
+
+/* 予約カード*/
+.registration-card {
+    background: #fff;
+    border: 1px solid #eee;
+    border-radius: 12px;
+    padding: 30px 40px; 
+    max-width: 500px; 
+    margin: 0 auto; 
+    text-align: left;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.05);
+}
+
+/* フォームグループ */
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    font-weight: 600;
+    margin-bottom: 5px;
+    color: #444;
+    display: flex; 
+    align-items: center;
+    gap: 8px;
+}
+
+/* 必須マークのスタイル */
+.required-tag {
+    background-color: #ff7b00;
+    color: #fff;
+    font-size: 0.75em;
+    font-weight: bold;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 6px; 
+    height: 1.2em;
+}
+
+.form-group input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+    font-size: 1rem;
+    transition: border-color 0.3s;
+    box-sizing: border-box; 
+}
+
+.form-group input:focus {
+    border-color: #ff9a3d;
+    outline: none;
+}
+
+/* エラーメッセージ */
+.errorlist {
+    color: red;
+    font-size: 0.9em;
+    list-style: none;
+    padding: 5px 0 0 0;
+    margin: 0;
+    text-align: left;
+}
+
+/* 登録ボタン (保存ボタンとして使用) */
+.register-btn { 
+    background: linear-gradient(135deg, #ff7b00, #ff9a3d);
+    color: #fff;
+    font-weight: bold;
+    border: none;
+    border-radius: 10px;
+    margin-top: 15px;
+    padding: 12px 30px;
+    cursor: pointer;
+    transition: 0.3s;
+    display: block; 
+    width: 100%; 
+}
+
+.register-btn:hover {
+    opacity: 0.9;
+    transform: translateY(-2px);
+    box-shadow: 0 5px 10px rgba(0,0,0,0.15);
+}
+
+/* 会員情報編集専用のスタイル */
+.separator {
+    margin: 20px 0;
+    border: 0;
+    border-top: 1px solid #eee;
+}
+
+.edit-links {
+    text-align: center;
+}
+
+.edit-links a {
+    color: #ff7b00;
+    text-decoration: none;
+}
+
+.edit-links a:hover {
+    text-decoration: underline;
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    
+    // フォームIDを 'profile-edit-form' に設定
+    const formId = '#profile-edit-form'; 
+
+    // 1. ラベルのコロンを削除
+    document.querySelectorAll(formId + ' label').forEach(label => {
+        let labelText = label.textContent.trim();
+        if (labelText.endsWith(':')) {
+            labelText = labelText.slice(0, -1);
+            label.textContent = labelText;
+        }
+    });
+
+    // 2. 必須タグの追加 
+    document.querySelectorAll(formId + ' input[required], ' + formId + ' select[required], ' + formId + ' textarea[required]').forEach(input => {
+        const label = document.querySelector(`label[for="${input.id}"]`);
+        if (label) {
+            let labelText = label.textContent.trim();
+            // 既にラベルに内容がある場合は上書きせず、既存の値を使う
+            label.innerHTML = labelText + ' <span class="required-tag">必須</span>';
+        }
+    });
+
+    // 3. プレースホルダーの設定 (新規登録と同じプレースホルダーを再利用)
+    const placeholders = {
+        'id_name': '侍 太郎（姓と名の間は半角スペース）', 
+        'id_furigana': 'サムライ タロウ（姓と名の間は半角スペース）',
+        'id_email': 'taro.samurai@example.com',
+        'id_phone': '09012345678（ハイフンなし）',
+        'id_postal_code': '1234567（ハイフンなし）',
+        'id_address': '東京都港区芝公園４丁目２−８',
+        'id_birthday': '例: 2025/1/1'
+    };
+
+    Object.keys(placeholders).forEach(id => {
+        const inputField = document.getElementById(id);
+        // 会員情報編集では既存の値が入っているため、プレースホルダーは補助的に設定
+        if (inputField && !inputField.value) { 
+            inputField.setAttribute('placeholder', placeholders[id]);
+        }
+    });
+    
+    // 最初のフィールドにフォーカス
+    const firstField = document.querySelector(formId + ' input[type="text"], ' + formId + ' input[type="email"]');
+    if (firstField) {
+        firstField.focus();
+    }
+});
+</script>
+
+{% endblock %}

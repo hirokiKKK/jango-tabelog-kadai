@@ -1,0 +1,197 @@
+{% extends 'base.html' %}
+{% block title %}NAGOYAMESHI - 新規登録{% endblock %}
+{% block content %}
+
+<div class="register-container">
+    <h1>新規登録</h1>
+    <div class="registration-card">
+        
+        <!-- 特定の入力欄（フィールド）に紐づかない、フォーム全体に対するエラー表示 -->
+        {% if form.non_field_errors %}
+        <div class="errorlist all-errors"> <ul>
+                {% for error in form.non_field_errors %}
+                    <li>{{ error }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+        
+        <!-- フォームの送信処理、各入力フィールド、フィールド固有のエラーを表示 -->
+        <form method="post" id="registration-form" novalidate> {% csrf_token %}
+            
+            {% for field in form %}
+            <div class="form-group {% if field.errors %}error{% endif %}">
+                {{ field.label_tag }}
+                
+                {{ field }}
+
+                {% for error in field.errors %}
+                <div class="errorlist">{{ error }}</div>
+                {% endfor %}
+            </div>
+            {% endfor %}
+            
+            <button type="submit" class="register-btn">登録</button>
+        </form>
+
+    </div>
+</div>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+<!-- CSS -->
+<style>
+body {
+    overflow-y: scroll; 
+}
+
+.register-container {
+    max-width: 700px;
+    margin: 0 auto;
+    text-align: center;
+    padding: 20px 0;
+}
+
+.register-container h1 {
+    margin-bottom: 1.5em;
+    font-size: 2.5em;
+    color: #333;
+}
+
+/* 予約カード*/
+.registration-card {
+    background: #fff;
+    border: 1px solid #eee;
+    border-radius: 12px;
+    padding: 30px 40px; 
+    max-width: 500px; 
+    margin: 0 auto; 
+    text-align: left;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.05);
+}
+
+/* フォームグループ */
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    font-weight: 600;
+    margin-bottom: 5px;
+    color: #444;
+    display: flex; 
+    align-items: center;
+    gap: 8px;
+}
+
+/* 必須マークのスタイル */
+.required-tag {
+    background-color: #ff7b00;
+    color: #fff;
+    font-size: 0.75em;
+    font-weight: bold;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 6px; 
+    height: 1.2em;
+}
+
+.form-group input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+    font-size: 1rem;
+    transition: border-color 0.3s;
+    box-sizing: border-box; 
+}
+
+.form-group input:focus {
+    border-color: #ff9a3d;
+    outline: none;
+}
+
+/* エラーメッセージ */
+.errorlist {
+    color: red;
+    font-size: 0.9em;
+    list-style: none;
+    padding: 5px 0 0 0;
+    margin: 0;
+    text-align: left;
+}
+
+/* 登録ボタン */
+.register-btn {
+    background: linear-gradient(135deg, #ff7b00, #ff9a3d);
+    color: #fff;
+    font-weight: bold;
+    border: none;
+    border-radius: 10px;
+    margin-top: 15px;
+    padding: 12px 30px;
+    cursor: pointer;
+    transition: 0.3s;
+    display: block; 
+    width: 100%; 
+}
+
+.register-btn:hover {
+    opacity: 0.9;
+    transform: translateY(-2px);
+    box-shadow: 0 5px 10px rgba(0,0,0,0.15);
+}
+</style>
+
+<!-- JavaScript -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    
+    // ラベルのコロンを削除
+    document.querySelectorAll('#registration-form label').forEach(label => {
+        let labelText = label.textContent.trim();
+        if (labelText.endsWith(':')) {
+            labelText = labelText.slice(0, -1);
+            label.textContent = labelText;
+        }
+    });
+
+    // 必須タグ
+    document.querySelectorAll('#registration-form input[required], #registration-form select[required], #registration-form textarea[required]').forEach(input => {
+        const label = document.querySelector(`label[for="${input.id}"]`);
+        if (label) {
+            let labelText = label.textContent.trim();
+            label.innerHTML = labelText + ' <span class="required-tag">必須</span>';
+        }
+    });
+
+    // プレースホルダー
+    const placeholders = {
+        'id_name': '侍 太郎（姓と名の間は半角スペース）', 
+        'id_furigana': 'サムライ タロウ（姓と名の間は半角スペース）',
+        'id_email': 'taro.samurai@example.com',
+        'id_phone': '09012345678（ハイフンなし）',
+        'id_postal_code': '1234567（ハイフンなし）',
+        'id_address': '東京都港区芝公園４丁目２−８',
+        'id_birthday': '2025/1/1 → 20250101',
+        'id_password1': '8文字以上の半角英数字', 
+        'id_password2': '確認のため再入力'
+    };
+
+    Object.keys(placeholders).forEach(id => {
+        const inputField = document.getElementById(id);
+        if (inputField) {
+            inputField.setAttribute('placeholder', placeholders[id]);
+        }
+    });
+    
+    const nameField = document.getElementById('id_name');
+    if (nameField) {
+        nameField.focus();
+    }
+});
+</script>
+
+{% endblock %}

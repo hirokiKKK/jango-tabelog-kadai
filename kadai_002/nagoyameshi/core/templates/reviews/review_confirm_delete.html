@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>レビュー削除</h2>
+<p>このレビューを削除してよろしいですか？</p>
+<form method="post">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-danger">削除する</button>
+  <a href="{% url 'restaurant_detail' pk=object.restaurant.pk %}">キャンセル</a>
+</form>
+{% endblock %}

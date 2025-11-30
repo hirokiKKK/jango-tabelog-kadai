@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}予約完了{% endblock %}
+
+{% block content %}
+<div class="text-center mt-5">
+  <h2>予約が完了しました</h2>
+  <p>ご予約ありがとうございます。</p>
+  <a href="{% url 'top' %}" class="btn btn-primary mt-3">トップページに戻る</a>
+</div>
+{% endblock %}

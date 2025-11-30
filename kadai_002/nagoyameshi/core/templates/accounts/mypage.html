@@ -1,0 +1,418 @@
+{% extends 'base.html' %}
+{% block title %}NAGOYAMESHI - マイページ{% endblock %}
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+{% load humanize %}
+
+{% block content %}
+<div class="user-mypage">
+  
+  <h1 class="mypage-title">マイページ</h1>
+  <p class="user-greeting">こんにちは、{{ user.name }} さん</p>
+
+  {% if messages %}
+  <div class="messages-container">
+    {% for message in messages %}
+    <div class="alert {{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="mypage-section">
+    <h2 class="section-title">会員情報</h2>
+    <table class="mypage-info">
+      <tr><th>氏名</th><td>{{ user.name }}</td></tr>
+      <tr><th>フリガナ</th><td>{{ user.furigana }}</td></tr>
+      <tr><th>メールアドレス</th><td>{{ user.email }}</td></tr>
+      <tr><th>電話番号</th><td>{{ user.phone }}</td></tr>
+      <tr><th>郵便番号</th><td>{{ user.postal_code }}</td></tr>
+      <tr><th>住所</th><td>{{ user.address }}</td></tr>
+      <tr><th>誕生日</th><td>{{ user.birthday|date:"Y年m月d日"|default_if_none:'未登録' }}</td></tr>
+    </table>
+    <div class="button-container">
+      <a href="{% url 'profile_edit' %}" class="btn edit-btn">会員情報を編集</a>
+    </div>
+  </div>
+
+  <div class="mypage-section">
+    <h2 class="section-title">会員プラン</h2>
+    <div class="plan-status">
+      {% if user.plan == "paid" %}
+        <p class="status-paid">現在：<strong>有料会員</strong></p>
+        <div class="button-container">
+          <a href="{% url 'update_payment_method' %}" class="btn payment-btn">
+            決済情報を変更する
+          </a>
+          <form method="post" action="{% url 'cancel_subscription' %}" class="inline-form">
+            {% csrf_token %}
+            <button type="submit" class="btn cancel-btn">退会（無料プランに戻す）</button>
+          </form>
+        </div>
+      {% else %}
+        <p class="status-free">現在：無料会員</p>
+        <form action="{% url 'plan_checkout' %}" method="post" class="inline-form">
+          {% csrf_token %}
+          <button type="submit" class="btn upgrade-btn">有料会員になる（¥300/月）</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="mypage-section">
+    <h2 class="section-title">予約一覧</h2>
+    {% if reservations %}
+      <div class="list-container">
+      {% for reservation in reservations %}
+        <div class="reservation-card">
+          <p class="card-title"><a href="{% url 'restaurant_detail' reservation.restaurant.pk %}">{{ reservation.restaurant.name }}</a></p>
+          <p class="card-detail reservation-datetime">日時: {{ reservation.start_at|date:"Y年m月d日 H:i" }}</p>
+          <p class="card-detail reservation-people">人数: {{ reservation.people }}名</p>
+          <div class="card-actions">
+            <a href="{% url 'reservation_edit' reservation.pk %}" class="action-btn edit-link">編集</a>
+          </div>
+        </div>
+      {% endfor %}
+      </div>
+    {% else %}
+      <p class="no-data">現在予約はありません。</p>
+    {% endif %}
+  </div>
+
+  <div class="mypage-section">
+    <h2 class="section-title">お気に入り一覧</h2>
+    {% if favorites %}
+      <div class="list-container">
+      {% for fav in favorites %}
+        <div class="favorite-card">
+          <p class="card-title">
+            <a href="{% url 'restaurant_detail' fav.restaurant.pk %}">{{ fav.restaurant.name }}</a>
+          </p>
+          <p class="card-detail">{{ fav.restaurant.address }}</p>
+          <div class="card-actions">
+            <form method="post" action="{% url 'toggle_favorite' fav.restaurant.pk %}" class="inline-form">
+              {% csrf_token %}
+              <button type="submit" class="action-btn remove-btn">解除</button>
+            </form>
+          </div>
+        </div>
+      {% endfor %}
+      </div>
+    {% else %}
+      <p class="no-data">お気に入り登録はまだありません。</p>
+    {% endif %}
+  </div>
+
+</div>
+
+<!-- CSS -->
+<style>
+/* ページ全体の中央寄せコンテナ */
+.user-mypage {
+  max-width: 600px; 
+  margin: 0 auto;   
+  padding: 20px;
+  text-align: center; 
+}
+
+/* タイトル */
+.mypage-title {
+  font-size: 2.2em; 
+  color: #333; 
+  margin-top: 0.5em; 
+  margin-bottom: 0.5em;
+  border-bottom: 3px solid #ff9a3d;
+  display: inline-block;
+  padding-bottom: 5px;
+}
+
+.user-greeting {
+  font-size: 1.1em;
+  color: #555;
+  margin-bottom: 2em;
+}
+
+/* セクションのスタイル */
+.mypage-section {
+  background: #f8f8f8;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 30px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+  text-align: left;
+}
+
+.section-title {
+  font-size: 1.5em;
+  color: #333;
+  border-bottom: 2px solid #ccc;
+  padding-bottom: 5px;
+  margin-top: 0;
+  margin-bottom: 15px;
+}
+
+/* 会員情報テーブル */
+.mypage-info {
+  width: 100%; 
+  border-collapse: collapse; 
+  margin-bottom: 15px;
+}
+.mypage-info th, .mypage-info td { 
+  text-align: left; 
+  padding: 10px 0; 
+  border-bottom: 1px dashed #e0e0e0;
+  font-size: 1rem;
+}
+.mypage-info th { 
+  width: 30%; 
+  font-weight: bold; 
+  color: #555;
+  padding-left: 0;
+}
+.mypage-info tr:last-child th,
+.mypage-info tr:last-child td {
+  border-bottom: none;
+}
+
+
+/* 会員プランのステータス */
+.plan-status {
+  text-align: center;
+}
+.status-paid {
+  font-size: 1.2em;
+  color: #ff7b00;
+  font-weight: bold;
+}
+.status-free {
+  font-size: 1.1em;
+  color: #555;
+}
+
+/* ボタンのコンテナ */
+.button-container {
+  text-align: center;
+  margin-top: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* トップレベルのボタンのスタイル */
+.btn { 
+  font-size: 1rem; 
+  font-weight: bold; 
+  padding: 10px 30px; 
+  border: none; 
+  border-radius: 10px; 
+  cursor: pointer; 
+  transition: all 0.3s ease; 
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.15); 
+  text-decoration: none;
+  display: inline-block;
+  white-space: nowrap; 
+}
+.btn:hover { transform: translateY(-2px); opacity: 0.9; }
+
+/* 会員情報編集ボタン */
+.edit-btn { 
+  background: linear-gradient(135deg, #5a7efc, #2f59d5);
+  color: #fff; 
+}
+
+/* プラン関連ボタン */
+.upgrade-btn {
+  background: linear-gradient(135deg, #ff7b00, #ff9a3d);
+  color: #fff;
+}
+.payment-btn {
+  background: linear-gradient(135deg, #4CAF50, #81C784);
+  color: #fff;
+}
+.cancel-btn {
+  background: #dc3545;
+  color: #fff;
+}
+
+/* 予約・お気に入りリストのスタイル */
+.list-container {
+  display: grid;
+  gap: 15px;
+}
+
+.reservation-card, .favorite-card {
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 15px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.card-title {
+  font-size: 1.1em;
+  font-weight: bold;
+  color: #333;
+  margin: 0;
+  flex: 1 1 100%;
+  margin-bottom: 8px;
+}
+.card-title a {
+  text-decoration: none;
+  color: #333;
+  transition: color 0.3s;
+}
+.card-title a:hover {
+  color: #ff7b00;
+}
+
+.card-detail {
+  font-size: 0.95em;
+  color: #666;
+  margin: 0;
+  font-weight: normal; 
+  text-align: left;
+  flex: 1 1 100%; 
+}
+
+.reservation-card .reservation-datetime {
+    margin-right: 0; 
+    margin-bottom: 5px;
+}
+.reservation-card .reservation-people {
+    margin-bottom: 5px;
+}
+
+.card-actions {
+  flex: 1 1 100%;
+  text-align: right;
+  margin-top: 10px;
+}
+.card-actions .inline-form {
+    display: inline;
+}
+
+/* リスト内のアクションボタン */
+.action-btn { 
+  font-size: 0.9rem;
+  font-weight: bold; 
+  padding: 8px 20px;
+  border-radius: 10px; 
+  cursor: pointer; 
+  transition: all 0.3s ease; 
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.15);
+  text-decoration: none;
+  display: inline-block;
+  border: none;
+}
+.action-btn:hover { 
+    transform: translateY(-2px); 
+    opacity: 0.9; 
+}
+
+
+/* 予約一覧の編集ボタン */
+.action-btn.edit-link {
+  background: linear-gradient(135deg, #5a7efc, #2f59d5);
+  color: #fff;
+}
+.action-btn.edit-link:hover {
+  background: linear-gradient(135deg, #2f59d5, #5a7efc);
+}
+
+/* お気に入り一覧の解除ボタン */
+.action-btn.remove-btn {
+  background: linear-gradient(135deg, #5a7efc, #2f59d5);
+  color: #fff;
+}
+.action-btn.remove-btn:hover {
+  background: linear-gradient(135deg, #2f59d5, #5a7efc);
+}
+
+.no-data {
+  text-align: center;
+  color: #777;
+  padding: 15px;
+  border: 1px dashed #ccc;
+  border-radius: 8px;
+}
+
+/* その他の調整 */
+.inline-form {
+  display: inline-block;
+  margin-left: 10px;
+}
+
+/* メッセージコンテナ */
+.messages-container {
+  margin: 1.5em auto; 
+  max-width: 500px; 
+  transition: opacity 0.5s ease-out;
+}
+
+.alert {
+  font-weight: bold;
+  padding: 12px 20px;
+  border-radius: 10px;
+  text-align: center;
+  margin-bottom: 10px;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.15);
+  border: none;
+}
+
+.alert.success {
+  background: linear-gradient(135deg, #ff7b00, #ff9a3d);
+  color: #fff;
+}
+
+.alert.error {
+  background: linear-gradient(135deg, #cc0000, #ff5555);
+  color: #fff;
+}
+
+/* 小さい画面での調整 */
+@media (max-width: 580px) {
+  .mypage-info th, .mypage-info td {
+    display: block;
+    width: 100%;
+    padding: 5px 0;
+    text-align: left !important;
+  }
+  .mypage-info th {
+    margin-top: 10px;
+    border-bottom: none;
+    font-size: 0.9em;
+    color: #999;
+  }
+  .mypage-info td {
+    padding-top: 0;
+  }
+  .reservation-card, .favorite-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .card-title, .card-detail {
+    text-align: left;
+    flex: 1 1 100%;
+  }
+  .card-actions {
+    text-align: left;
+    margin-top: 10px;
+  }
+  .button-container {
+      flex-direction: column;
+      gap: 15px;
+  }
+  .inline-form {
+    margin-left: 0;
+  }
+  .btn {
+      width: 100%;
+  }
+}
+</style>
+
+{% endblock %}

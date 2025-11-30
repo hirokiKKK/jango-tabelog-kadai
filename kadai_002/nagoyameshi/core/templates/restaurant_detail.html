@@ -1,0 +1,599 @@
+{% extends "base.html" %}
+{% block title %}NAGOYAMESHI - {{ object.name }}{% endblock %}
+
+{% load humanize %} 
+{% block content %}
+<div class="restaurant-detail">
+
+  <h1 class="restaurant-title">{{ object.name }}</h1> {% if messages %}
+  <div class="messages-container">
+    {% for message in messages %}
+    <div class="alert {{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+<div class="tab-menu">
+    <div class="tab active" onclick="openTab(event, 'tab-top')">トップ</div>
+    <div class="tab" onclick="openTab(event, 'tab-review')">レビュー</div>
+    <div class="tab" onclick="openTab(event, 'tab-reserve')">予約</div>
+    <div class="tab" onclick="openTab(event, 'tab-map')">地図</div>
+  </div>
+
+  <script>
+  function openTab(evt, tabId) {
+    document.querySelectorAll(".tab-content").forEach(c => c.style.display = "none");
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+    document.getElementById(tabId).style.display = "block";
+    evt.currentTarget.classList.add("active");
+  }
+
+// タブメニューの初期設定 
+  document.addEventListener("DOMContentLoaded", function() {
+    document.querySelectorAll(".tab-content").forEach(c => c.style.display = "none");
+    const firstTab = document.getElementById("tab-top");
+    if (firstTab) firstTab.style.display = "block";
+
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+    const topTab = document.querySelector('.tab-menu .tab:first-child');
+    if (topTab) topTab.classList.add("active");
+    
+    
+// 予約日時異常のロジック
+    const dateField = document.getElementById('id_date');
+    const timeField = document.getElementById('id_time');
+    
+    if (dateField && timeField) {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        const todayISO = `${yyyy}-${mm}-${dd}`;
+        
+        dateField.setAttribute('min', todayISO);
+
+        function filterTimeOptions() {
+            const selectedDateValue = dateField.value;
+            const currentHour = now.getHours();
+            const currentMinute = now.getMinutes();
+            
+            const isToday = selectedDateValue === todayISO;
+            
+            const options = timeField.querySelectorAll('option');
+            let firstValidOptionIndex = -1;
+            
+            options.forEach((option, index) => {
+                const timeValue = option.value;
+                const [hour, minute] = timeValue.split(':').map(Number);
+                
+                let disableOption = false;
+
+                if (isToday) {
+                    if (hour < currentHour) {
+                        disableOption = true;
+                    } else if (hour === currentHour) {
+                        if (minute === 0 && currentMinute > 0) {
+                            disableOption = true; 
+                        } else if (minute === 30 && currentMinute > 30) {
+                            disableOption = true;
+                        }
+                    }
+                }
+                
+                option.disabled = disableOption;
+                option.style.display = disableOption ? 'none' : ''; 
+                
+                if (!disableOption && firstValidOptionIndex === -1) {
+                    firstValidOptionIndex = index;
+                }
+            });
+
+            if (timeField.options[timeField.selectedIndex] && timeField.options[timeField.selectedIndex].disabled) {
+                 if (firstValidOptionIndex !== -1) {
+                     timeField.selectedIndex = firstValidOptionIndex;
+                 }
+            }
+        }
+        
+        dateField.addEventListener('change', filterTimeOptions);
+        filterTimeOptions();
+    }
+    
+// 予約完了などのメッセージを表示する時間などの設定
+    const messageContainer = document.querySelector('.messages-container');
+    if (messageContainer) {
+        const successMessage = messageContainer.querySelector('.alert.success');
+        if (successMessage) {
+             setTimeout(() => {
+                 messageContainer.style.opacity = '0';
+                 setTimeout(() => {
+                     messageContainer.style.display = 'none';
+                 }, 500); 
+                 
+             }, 8000); // 8秒
+        }
+    }
+  });
+</script>
+
+<!-- トップタブ -->
+<div id="tab-top" class="tab-content" style="display:block;">
+    <img src="{{ object.image.url }}" alt="{{ object.name }}" class="restaurant-img">
+    <table class="restaurant-info">
+      <tr><th>カテゴリ</th><td>{% for cat in object.category_id.all %}{{ cat.name }}{% if not forloop.last %}、{% endif %}{% endfor %}</td></tr>
+      <tr><th>店舗説明</th><td>{{ object.description }}</td></tr>
+      <tr><th>郵便番号</th><td>{{ object.post_code }}</td></tr>
+      <tr><th>住所</th><td>{{ object.address }}</td></tr>
+      <tr><th>電話番号</th><td>{{ object.telephone_number }}</td></tr>
+      <tr><th>営業時間</th><td>{{ object.opening_hours }}</td></tr>
+      <tr><th>定休日</th><td>{{ object.closed_day }}</td></tr>
+      
+      <tr><th>予算</th><td>{{ object.budget|intcomma }}円</td></tr>
+      
+      </table>
+    {% if not user.is_authenticated %}
+    <p style="text-align: center;">お気に入り登録をするにはログインが必要です。
+      <a href="{% url 'login' %}?next={{ request.path }}">ログイン</a>してください。
+    </p>
+  {% elif user.plan != 'paid' %} 
+    <p style="text-align: center;">お気に入り機能は有料会員限定です。
+      <a href="{% url 'plan_checkout' %}">有料会員登録</a>を行ってください。
+    </p>
+  {% else %}
+    <form action="{% url 'toggle_favorite' pk=object.pk %}" method="post" class="favorite-form">
+      {% csrf_token %}
+      <button type="submit" class="favorite-btn {% if is_favorite %}remove{% else %}add{% endif %}">
+        ♥ {% if is_favorite %}お気に入り解除{% else %}お気に入り追加{% endif %}
+      </button>
+    </form>
+  {% endif %}
+  </div>
+
+<!-- レビュータブ -->
+<div id="tab-review" class="tab-content">
+    {% if review_distribution %}
+    <div class="review-distribution-section">
+        <h3 class="section-subtitle">レビュー分布 (全{{ total_reviews }}件)</h3>
+        <div class="distribution-grid">
+            {% for item in review_distribution %}
+            <div class="rating-row">
+                <div class="rating-label">★{{ item.rating }}</div>
+                <div class="rating-bar-container">
+                    <div class="rating-bar" style="--bar-width: {{ item.percentage }}%;"></div>
+                </div>
+                <div class="rating-percent">{{ item.percentage }}%（{{ item.count }}件）</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+    <div class="review-section">
+      {% if reviews %}
+        {% for review in reviews %}
+          <div class="review-card">
+            <div class="review-header">
+              <span class="review-user">{{ review.user }}</span>
+              <span class="review-rating">
+                {% for i in "12345" %}
+                  {% if forloop.counter <= review.rating|add:"0" %}
+                    <i class="fa fa-star filled"></i>
+                  {% else %}
+                    <i class="fa fa-star"></i>
+                  {% endif %}
+                {% endfor %}
+              </span>
+            </div>
+            <p class="review-text">{{ review.text }}</p>
+            {% if review.user == user %}
+              <div class="review-actions">
+                <a href="{% url 'review_edit' review.pk %}" class="edit-link">編集</a>
+                <a href="{% url 'review_delete' review.pk %}" class="delete-link">削除</a>
+              </div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="no-review">まだレビューはありません。</p>
+      {% endif %}
+    </div>
+
+    <div class="review-form-section">
+      {% if not user.is_authenticated %}
+        <p>レビューを投稿するにはログインが必要です。
+          <a href="{% url 'login' %}?next={{ request.path }}">ログイン</a>してください。
+        </p>
+      {% elif user.plan != 'paid' %}
+        <p>レビュー投稿機能は有料会員限定です。
+          <a href="{% url 'plan_checkout' %}">有料会員登録</a>を行ってください。
+        </p>
+      {% else %}
+        <h4 class="form-title">レビューを投稿する</h4>
+        <form action="{% url 'add_review' pk=object.pk %}" method="post" class="review-form">
+          {% csrf_token %}
+          <div class="rating-stars">
+            {% for i in "54321" %}
+              <input type="radio" name="rating" id="star{{ i }}" value="{{ i }}" {% if forloop.first %}required{% endif %}>
+              <label for="star{{ i }}"></label>
+            {% endfor %}
+          </div>
+          <div class="form-fields">
+             {% if review_form.rating.errors %}
+               <div class="errorlist">{{ review_form.rating.errors }}</div>
+             {% endif %}
+             {{ review_form.text }}
+             {% if review_form.text.errors %}
+               <div class="errorlist">{{ review_form.text.errors }}</div>
+             {% endif %}
+          </div>
+          <button type="submit" class="review-submit-btn">投稿</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+<!-- 予約タブ -->
+<div id="tab-reserve" class="tab-content">
+  {% if not user.is_authenticated %}
+    <p>予約するにはログインが必要です。
+      <a href="{% url 'login' %}?next={{ request.path }}">ログイン</a>してください。
+    </p>
+  {% elif user.plan != 'paid' %}
+    <p>予約機能は有料会員限定です。
+      <a href="{% url 'plan_checkout' %}">有料会員登録</a>を行ってください。
+    </p>
+  {% else %}
+    <div class="reservation-card">
+      <form method="post" action="{% url 'make_reservation' pk=object.pk %}">
+        {% csrf_token %}
+
+        {# フォーム全体のエラー (過去日時チェックなど) #}
+        {% if reservation_form.non_field_errors %}
+          <div class="errorlist">{{ reservation_form.non_field_errors }}</div>
+        {% endif %}
+
+        {# 1. 日付フィールド #}
+        <div class="form-group">
+          {{ reservation_form.date.label_tag }}
+          {{ reservation_form.date }}
+          {% if reservation_form.date.errors %}
+             <div class="errorlist">{{ reservation_form.date.errors }}</div>
+          {% endif %}
+        </div>
+
+        {# 2. 時間フィールド #}
+        <div class="form-group">
+          {{ reservation_form.time.label_tag }}
+          {{ reservation_form.time }}
+          {% if reservation_form.time.errors %}
+             <div class="errorlist">{{ reservation_form.time.errors }}</div>
+          {% endif %}
+        </div>
+
+        {# 3. 人数フィールド #}
+        <div class="form-group">
+          {{ reservation_form.people.label_tag }}
+          {{ reservation_form.people }}
+          {% if reservation_form.people.errors %}
+             <div class="errorlist">{{ reservation_form.people.errors }}</div>
+          {% endif %}
+        </div>
+        
+        <button type="submit" class="reserve-btn">予約する</button>
+      </form>
+    </div>
+  {% endif %}
+</div>
+
+<!-- 地図タブ -->
+<div id="tab-map" class="tab-content">
+    <p class="map-address">{{ object.address }}</p>
+    <div class="map-container">
+        {% with map_src=object.map_iframe_url|default:'' %}
+        {% if map_src %}
+        <iframe
+            class="map-iframe"
+            width="600"
+            height="450"
+            style="border:0;"
+            loading="lazy"
+            allowfullscreen
+            referrerpolicy="no-referrer-when-downgrade"
+            src="{{ map_src }}">
+        </iframe>
+        {% else %}
+        <p class="no-map">地図情報は登録されていません。</p>
+        {% endif %}
+        {% endwith %}
+    </div>
+</div>
+
+<!-- アイコン表示 -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+<!-- CSS -->
+<style>
+/* スクロールバーを常に表示 */
+body {
+  overflow-y: scroll; 
+}
+.restaurant-detail {
+  max-width: 700px; 
+  margin: 0 auto;   
+  text-align: center; 
+}
+
+/* 予約完了などのメッセージ */
+.messages-container {
+  margin: 1.5em auto; 
+  max-width: 500px; 
+  transition: opacity 0.5s ease-out;
+}
+
+.alert {
+  font-weight: bold;
+  padding: 12px 20px;
+  border-radius: 10px;
+  text-align: center;
+  margin-bottom: 10px;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.15);
+  border: none;
+}
+
+.alert.success {
+  background: linear-gradient(135deg, #ff7b00, #ff9a3d);
+  color: #fff;
+}
+
+.alert.error {
+  background: linear-gradient(135deg, #cc0000, #ff5555);
+  color: #fff;
+}
+
+/* 店舗名 */
+.restaurant-detail .restaurant-title {
+  font-size: 2.2em; 
+  color: #333; 
+  margin-top: 0.5em; 
+  margin-bottom: 0.8em; 
+  text-align: center;
+  border-bottom: 3px solid #ff9a3d; 
+  display: inline-block;
+  padding-bottom: 5px;
+}
+
+/* 画像 */
+.restaurant-img {
+  width: 500px;     
+  border-radius: 8px; 
+  margin: 0 auto 1em; 
+  display: block;    
+}
+
+/* タブの調整 */
+.tab-menu {
+  display: flex;
+  justify-content: center;
+  border-bottom: 2px solid #ccc;
+  margin-bottom: 1em;
+}
+.tab {
+  padding: 10px 20px;
+  cursor: pointer;
+}
+.tab.active {
+  border-bottom: 3px solid #007bff;
+  font-weight: bold;
+  color: #007bff;
+}
+.favorite-form {
+  margin: 2em auto 1.5em;
+  text-align: center;
+}
+.favorite-btn {
+  font-size: 1rem;
+  font-weight: bold;
+  padding: 10px 30px;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.15);
+  display: inline-block;
+}
+.favorite-btn.add {
+  background: linear-gradient(135deg, #ff7b00, #ff9a3d);
+  color: #fff;
+}
+.favorite-btn.remove {
+  background: linear-gradient(135deg, #2f59d5, #5a7efc);
+  color: #fff;
+}
+.favorite-btn:hover {
+  transform: translateY(-2px);
+  opacity: 0.9;
+}
+
+/* トップタブ */
+.restaurant-info {
+  width: 500px;
+  border-collapse:collapse;
+  margin: 0 auto;
+}
+.restaurant-info th { 
+    width: 100px; 
+    text-align: left; 
+    padding: 8px; 
+    border-bottom: 1px solid #ccc; 
+}
+.restaurant-info td { 
+    text-align: left; 
+    padding: 8px; 
+    border-bottom: 1px solid #ccc; 
+}
+
+/* レビュー分布バー */
+.review-distribution-section {
+    padding: 10px 0;
+    margin-bottom: 20px;
+    border-bottom: 1px solid #eee;
+    text-align: center;
+}
+.distribution-grid {
+    display: flex;
+    flex-direction: column;
+    max-width: 450px;
+    margin: 10px auto 0;
+    gap: 5px;
+}
+.rating-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.rating-label {
+    font-weight: bold;
+    color: #f5a623;
+    width: 30px;
+    text-align: right;
+    flex-shrink: 0;
+}
+.rating-bar-container {
+    flex-grow: 1;
+    height: 10px;
+    background-color: #eee;
+    border-radius: 5px;
+    overflow: hidden;
+}
+.rating-bar {
+    height: 100%;
+    background-color: #f5a623;
+    transition: width 0.5s ease;
+    width: var(--bar-width);
+}
+.rating-percent {
+    font-size: 0.9em;
+    color: #555;
+    width: 100px;
+    text-align: left;
+    flex-shrink: 0;
+}
+
+/* レビュー一覧 */
+.review-section { margin-bottom: 8px; }
+.review-card { background: #fff; border-radius: 10px; padding: 16px 20px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+.review-header { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.review-rating i { color: #f5a623; }
+.review-text { margin: 8px 0; color: #555; }
+.review-actions { text-align: right; }
+.no-review { color: #777; text-align: center; }
+.review-rating .fa-star { color: #ddd; } 
+.review-rating .fa-star.filled { color: #f5a623; }
+
+/* レビュー投稿フォーム */
+.review-form-section { background: #fff; border: 1px solid #eee; padding: 8px 10px; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
+.form-title { margin-top: 0; margin-bottom: 8px; font-weight: bold; color: #333; }
+.rating-stars { display: flex; flex-direction: row-reverse; justify-content: center; margin-bottom: 10px; }
+.rating-stars input { display: none; }
+.rating-stars label { font-size: 2rem; color: #ccc; cursor: pointer; margin: 0 3px; }
+.rating-stars label:before { content: "★"; }
+.rating-stars input:checked ~ label,
+.rating-stars label:hover,
+.rating-stars label:hover ~ label { color: #f5a623; }
+.review-submit-btn { background: linear-gradient(135deg, #ff7b00, #ff9a3d); color: #fff; font-weight: bold; border: none; border-radius: 10px; padding: 10px 25px; cursor: pointer; transition: 0.3s; display: block; margin: 10px auto; }
+.review-submit-btn:hover { opacity: 0.9; transform: translateY(-2px); }
+
+.tab-content { padding: 10px 0; text-align: left; }
+.review-form { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.review-form .form-fields { width: 80%; margin-bottom: 10px; }
+.review-form textarea { width: 100%; min-height: 100px; border-radius: 8px; border: 1px solid #ccc; padding: 8px; font-size: 1rem; resize: vertical; }
+
+
+/* 予約タブ */
+.reservation-card {
+  background: #fff; border: 1px solid #eee; border-radius: 12px; padding: 20px 25px;
+  max-width: 550px; 
+  margin: 0 auto; 
+  text-align: left;
+  box-shadow: 0 3px 10px rgba(0,0,0,0.05);
+}
+
+.form-group {
+  display: flex; flex-direction: column; align-items: flex-start;
+  margin-bottom: 15px;
+}
+
+.form-group label {
+  font-weight: 600; margin-bottom: 5px; color: #444;
+}
+
+.form-group input, .form-group select {
+  width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #ccc; font-size: 1rem;
+  transition: border-color 0.3s; box-sizing: border-box; 
+}
+
+.form-group input:focus, .form-group select:focus {
+  border-color: #ff9a3d; outline: none;
+}
+
+.reserve-btn {
+  background: linear-gradient(135deg, #ff7b00, #ff9a3d); color: #fff; font-weight: bold; border: none;
+  border-radius: 10px; margin-top: 5px; padding: 12px; cursor: pointer; transition: 0.3s;
+  display: block; 
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.reserve-btn:hover { opacity: 0.9; transform: translateY(-2px); }
+
+.errorlist {
+  color: red; font-size: 0.9em; list-style: none; padding: 5px 0 0 0; margin: 0; text-align: left;
+}
+
+/* 地図タブ */
+.map-address {
+  text-align: center;
+  margin-top: 0;
+  margin-bottom: 15px;
+  color: #555;
+}
+
+.map-container {
+    overflow: hidden;
+    padding-top: 75%;
+    position: relative;
+    max-width: 100%;
+    margin: 0 auto;
+}
+
+.map-iframe {
+    border: 0;
+    height: 100%;
+    left: 0;
+    position: absolute;
+    top: 0;
+    width: 100%;
+}
+
+/* 地図情報がない場合のメッセージ用 */
+.no-map {
+  text-align: center;
+  color: #777;
+  padding: 15px;
+  border: 1px dashed #ccc;
+  border-radius: 8px;
+}
+
+
+/* 小さい画面での調整 */
+@media (max-width: 580px) {
+
+    .restaurant-img, .restaurant-info {
+      width: 100%;
+    }
+    .map-container {
+        padding-top: 100%;
+    }
+}
+</style>
+
+{% endblock %}

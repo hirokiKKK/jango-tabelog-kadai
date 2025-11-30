@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+{% block title %}NAGOYAMESHI - ログイン{% endblock %}
+{% block content %}
+
+<div class="register-container">
+    <h1>ログイン</h1>
+    <div class="registration-card">
+        
+        {% if form.non_field_errors %}
+        <div class="errorlist all-errors"> <ul>
+                {% for error in form.non_field_errors %}
+                    <li>{{ error }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+        
+        <form method="post" id="login-form" novalidate> {% csrf_token %}
+            
+            {% for field in form %}
+            <div class="form-group {% if field.errors %}error{% endif %}">
+                {{ field.label_tag }}
+                
+                {{ field }}
+
+                {% for error in field.errors %}
+                <div class="errorlist">{{ error }}</div>
+                {% endfor %}
+            </div>
+            {% endfor %}
+            
+            <button type="submit" class="register-btn">ログイン</button>
+            
+            </form>
+
+    </div>
+</div>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+<style>
+/* --- 新規登録画面のCSSを全てここに貼り付けます --- */
+body {
+    overflow-y: scroll; 
+}
+
+.register-container {
+    max-width: 700px;
+    margin: 0 auto;
+    text-align: center;
+    padding: 20px 0;
+}
+
+.register-container h1 {
+    margin-bottom: 1.5em;
+    font-size: 2.5em;
+    color: #333;
+}
+
+/* 予約カード*/
+.registration-card {
+    background: #fff;
+    border: 1px solid #eee;
+    border-radius: 12px;
+    padding: 30px 40px; 
+    max-width: 500px; 
+    margin: 0 auto; 
+    text-align: left;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.05);
+}
+
+/* フォームグループ */
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    font-weight: 600;
+    margin-bottom: 5px;
+    color: #444;
+    display: flex; 
+    align-items: center;
+    gap: 8px;
+}
+
+/* 必須マークのスタイル */
+.required-tag {
+    background-color: #ff7b00;
+    color: #fff;
+    font-size: 0.75em;
+    font-weight: bold;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 6px; 
+    height: 1.2em;
+}
+
+.form-group input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+    font-size: 1rem;
+    transition: border-color 0.3s;
+    box-sizing: border-box; 
+}
+
+.form-group input:focus {
+    border-color: #ff9a3d;
+    outline: none;
+}
+
+/* エラーメッセージ */
+.errorlist {
+    color: red;
+    font-size: 0.9em;
+    list-style: none;
+    padding: 5px 0 0 0;
+    margin: 0;
+    text-align: left;
+}
+
+/* ログインボタン */
+.register-btn { 
+    background: linear-gradient(135deg, #ff7b00, #ff9a3d);
+    color: #fff;
+    font-weight: bold;
+    border: none;
+    border-radius: 10px;
+    margin-top: 15px;
+    padding: 12px 30px;
+    cursor: pointer;
+    transition: 0.3s;
+    display: block; 
+    width: 100%; 
+}
+
+.register-btn:hover {
+    opacity: 0.9;
+    transform: translateY(-2px);
+    box-shadow: 0 5px 10px rgba(0,0,0,0.15);
+}
+
+/* パスワードリセットリンク関連のCSSは不要ですが、念のため削除した状態を維持 */
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    
+    // フォームIDを 'login-form' に変更
+    const formId = '#login-form'; 
+
+    // ラベルのコロンを削除
+    document.querySelectorAll(formId + ' label').forEach(label => {
+        let labelText = label.textContent.trim();
+        if (labelText.endsWith(':')) {
+            labelText = labelText.slice(0, -1);
+            label.textContent = labelText;
+        }
+    });
+
+    // 必須タグの追加
+    document.querySelectorAll(formId + ' input[required], ' + formId + ' select[required], ' + formId + ' textarea[required]').forEach(input => {
+        const label = document.querySelector(`label[for="${input.id}"]`);
+        if (label) {
+            let labelText = label.textContent.trim();
+            label.innerHTML = labelText + ' <span class="required-tag">必須</span>';
+        }
+    });
+
+    // プレースホルダーの設定
+    const placeholders = {
+        'id_username': 'ユーザー名またはメールアドレス', 
+        'id_password': 'パスワード'
+    };
+
+    Object.keys(placeholders).forEach(id => {
+        const inputField = document.getElementById(id);
+        if (inputField) {
+            inputField.setAttribute('placeholder', placeholders[id]);
+        }
+    });
+    
+    // 最初のフィールドにフォーカス
+    const firstField = document.querySelector(formId + ' input[type="text"], ' + formId + ' input[type="email"]');
+    if (firstField) {
+        firstField.focus();
+    }
+});
+</script>
+
+{% endblock %}

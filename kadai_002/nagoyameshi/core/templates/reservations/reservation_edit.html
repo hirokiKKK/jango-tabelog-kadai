@@ -1,0 +1,243 @@
+{% extends 'base.html' %}
+{% block title %}NAGOYAMESHI - 予約編集{% endblock %}
+
+{% block content %}
+<div class="reservation-edit-container">
+    <h1 class="page-title">予約編集</h1>
+
+    <div class="reservation-card">
+
+        {% if form.non_field_errors %}
+          <div class="errorlist">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <form method="post" id="reservation-edit-form">
+            {% csrf_token %}
+
+            {# 1. 日付フィールド #}
+            <div class="form-group">
+              {{ form.date.label_tag }}
+              {{ form.date }}
+              {% if form.date.errors %}
+                 <div class="errorlist">{{ form.date.errors }}</div>
+              {% endif %}
+            </div>
+
+            {# 2. 時間フィールド #}
+            <div class="form-group">
+              {{ form.time.label_tag }}
+              {{ form.time }}
+              {% if form.time.errors %}
+                 <div class="errorlist">{{ form.time.errors }}</div>
+              {% endif %}
+            </div>
+
+            {# 3. 人数フィールド #}
+            <div class="form-group">
+              {{ form.people.label_tag }}
+              {{ form.people }}
+              {% if form.people.errors %}
+                 <div class="errorlist">{{ form.people.errors }}</div>
+              {% endif %}
+            </div>
+            
+            <button type="submit" class="reserve-btn update-btn">更新</button>
+        </form>
+
+        <hr class="separator">
+
+        <form method="post" action="{% url 'reservation_delete' object.pk %}" class="delete-form">
+            {% csrf_token %}
+            <button type="submit" class="reserve-btn delete-btn"
+                    onclick="return confirm('本当にこの予約を削除しますか？');">
+              この予約を削除する
+            </button>
+        </form>
+    </div>
+    
+    <p class="back-link"><a href="{% url 'mypage' %}">マイページに戻る</a></p>
+
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    
+    // 予約タブからコピーしたバリデーションロジックを再利用
+    const dateField = document.getElementById('id_date');
+    const timeField = document.getElementById('id_time');
+    
+    if (dateField && timeField) {
+        // 現在時刻の取得
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        const todayISO = `${yyyy}-${mm}-${dd}`;
+        
+        // 過去の日付を選択できないように制限
+        dateField.setAttribute('min', todayISO);
+
+        function filterTimeOptions() {
+            const selectedDateValue = dateField.value;
+            const currentHour = now.getHours();
+            const currentMinute = now.getMinutes();
+            
+            const isToday = selectedDateValue === todayISO;
+            
+            const options = timeField.querySelectorAll('option');
+            let firstValidOptionIndex = -1;
+            
+            options.forEach((option, index) => {
+                const timeValue = option.value;
+                const [hour, minute] = timeValue.split(':').map(Number);
+                
+                let disableOption = false;
+
+                if (isToday) {
+                    // 現在時刻より前の時間を無効化
+                    if (hour < currentHour) {
+                        disableOption = true;
+                    } else if (hour === currentHour) {
+                        // 30分単位の予約を想定し、現在の30分を過ぎたらその枠を無効化
+                        if (minute === 0 && currentMinute > 0) {
+                            disableOption = true; 
+                        } else if (minute === 30 && currentMinute > 30) {
+                            disableOption = true;
+                        }
+                    }
+                }
+                
+                option.disabled = disableOption;
+                // 非表示にすると、フォームの既存値が見えなくなる可能性があるため、注意が必要だが、今回は詳細画面と同じ挙動を採用
+                option.style.display = disableOption ? 'none' : ''; 
+                
+                if (!disableOption && firstValidOptionIndex === -1) {
+                    firstValidOptionIndex = index;
+                }
+            });
+            
+            // 無効なオプションが選択されていた場合、最初の有効なオプションを選択
+            if (timeField.options[timeField.selectedIndex] && timeField.options[timeField.selectedIndex].disabled) {
+                 if (firstValidOptionIndex !== -1) {
+                     timeField.selectedIndex = firstValidOptionIndex;
+                 }
+            }
+        }
+        
+        dateField.addEventListener('change', filterTimeOptions);
+        // ページロード時にも実行
+        filterTimeOptions();
+    }
+    
+    // ラベルのコロンを削除するなどの整形処理（必要に応じて追加）
+    document.querySelectorAll('#reservation-edit-form label').forEach(label => {
+        let labelText = label.textContent.trim();
+        if (labelText.endsWith(':')) {
+            labelText = labelText.slice(0, -1);
+            label.textContent = labelText;
+        }
+    });
+
+});
+</script>
+
+<style>
+/* ページ全体 */
+.reservation-edit-container {
+  max-width: 700px; 
+  margin: 0 auto;   
+  text-align: center; 
+  padding: 20px 0;
+}
+.page-title {
+  font-size: 2.2em; 
+  color: #333; 
+  margin-top: 0.5em; 
+  margin-bottom: 0.8em; 
+  text-align: center;
+  border-bottom: 3px solid #ff9a3d; 
+  display: inline-block;
+  padding-bottom: 5px;
+}
+
+/* 予約カード (店舗詳細の予約タブから流用) */
+.reservation-card {
+  background: #fff; border: 1px solid #eee; border-radius: 12px; padding: 20px 25px;
+  max-width: 500px; /* 店舗詳細より少し幅を狭くしても良い */
+  margin: 0 auto; 
+  text-align: left;
+  box-shadow: 0 3px 10px rgba(0,0,0,0.05);
+}
+
+/* フォームグループ (店舗詳細から流用) */
+.form-group {
+  display: flex; flex-direction: column; align-items: flex-start;
+  margin-bottom: 15px;
+}
+
+.form-group label {
+  font-weight: 600; margin-bottom: 5px; color: #444;
+}
+
+.form-group input, .form-group select {
+  width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #ccc; font-size: 1rem;
+  transition: border-color 0.3s; box-sizing: border-box; 
+}
+
+.form-group input:focus, .form-group select:focus {
+  border-color: #ff9a3d; outline: none;
+}
+
+/* エラーリスト (店舗詳細から流用) */
+.errorlist {
+  color: red; font-size: 0.9em; list-style: none; padding: 5px 0 0 0; margin: 0; text-align: left;
+}
+
+/* 予約/更新/削除ボタン */
+.reserve-btn {
+  font-weight: bold; border: none;
+  border-radius: 10px; margin-top: 5px; padding: 12px; cursor: pointer; transition: 0.3s;
+  display: block; 
+  width: 100%; 
+  text-align: center;
+}
+
+.reserve-btn:hover { opacity: 0.9; transform: translateY(-2px); }
+
+/* 更新ボタンのスタイル */
+.update-btn {
+    background: linear-gradient(135deg, #ff7b00, #ff9a3d); 
+    color: #fff;
+}
+
+/* 削除ボタンのスタイル */
+.delete-btn {
+    background: linear-gradient(135deg, #cc0000, #ff5555);
+    color: #fff;
+    margin-top: 0; 
+}
+
+/* 区切り線 */
+.separator {
+    margin: 20px 0;
+    border: 0;
+    border-top: 1px solid #eee;
+}
+
+/* 戻るリンク */
+.back-link {
+    margin-top: 25px;
+    text-align: center;
+}
+
+.back-link a {
+    color: #007bff;
+    text-decoration: none;
+}
+
+.back-link a:hover {
+    text-decoration: underline;
+}
+</style>
+
+{% endblock %}
